@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SL Hub">
+  <meta name="theme-color" content="#09090B">
+  <title>SL Hub</title>
+  <style>
+    :root { --bg:#09090B; --surface:#111114; --border:#27272A; --text:#FAFAFA; --muted:#A1A1AA; --green:#10B981; --danger:#F43F5E; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; height: 100dvh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px;
+      background: var(--bg); color: var(--text);
+      font-family: "Pretendard", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .spinner {
+      width: 30px; height: 30px; border-radius: 50%;
+      border: 2px solid var(--border); border-top-color: var(--text);
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .brand { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+    .msg { font-size: 13px; color: var(--muted); }
+    .err {
+      display: none; max-width: 320px; padding: 12px 14px; border-radius: 8px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--danger); font-size: 13px; text-align: center; line-height: 1.5;
+    }
+    .retry {
+      display: none; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border);
+      background: #18181B; color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="spinner" id="sp"></div>
+  <div class="brand">SL Hub</div>
+  <div class="msg" id="status">보안 터널 주소를 불러오는 중...</div>
+  <div class="err" id="err"></div>
+  <button class="retry" id="retryBtn" onclick="location.reload()">다시 시도</button>
+  <script>
+    (async function () {
+      // GitHub Gist ID (SL_Hub 설정의 Gist ID와 동일하게 입력)
+      const GIST_ID = "cd9e00751748f07d296cb81c9d35d1dd";
+      const GIST_USER = "sw4860";
+      const GIST_FILE = "tunnel.json";
+
+      function fail(msg) {
+        document.getElementById("sp").style.display = "none";
+        document.getElementById("status").style.display = "none";
+        const errEl = document.getElementById("err");
+        errEl.style.display = "block";
+        errEl.textContent = msg;
+        document.getElementById("retryBtn").style.display = "inline-block";
+      }
+
+      if (!GIST_ID || GIST_ID.startsWith("REPLACE_")) {
+        return fail("index.html의 GIST_ID를 설정해주세요.");
+      }
+
+      try {
+        let tunnelUrl = null;
+        try {
+          const r = await fetch("https://api.github.com/gists/" + GIST_ID, { cache: "no-store" });
+          if (r.ok) {
+            const j = await r.json();
+            const content = j.files && j.files[GIST_FILE] && j.files[GIST_FILE].content;
+            if (content) tunnelUrl = JSON.parse(content).url;
+          }
+        } catch (_) {}
+
+        if (!tunnelUrl) {
+          const r2 = await fetch(
+            "https://gist.githubusercontent.com/" + GIST_USER + "/" + GIST_ID + "/raw/" + GIST_FILE + "?t=" + Date.now(),
+            { cache: "no-store" }
+          );
+          if (r2.ok) {
+            const j2 = await r2.json();
+            tunnelUrl = j2.url;
+          }
+        }
+
+        if (tunnelUrl && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com/i.test(tunnelUrl)) {
+          window.location.replace(tunnelUrl);
+        } else {
+          throw new Error("유효한 터널 주소를 찾을 수 없습니다. PC에서 SL Hub가 실행 중인지 확인하세요.");
+        }
+      } catch (e) {
+        fail("연결 실패: " + e.message);
+      }
+    })();
+  </script>
+</body>
+</html>
